@@ -14,22 +14,84 @@ function getUsers(){
 }
 function saveUsers(users){ localStorage.setItem('alkansync_users', JSON.stringify(users)); }
 
+// --- Login Attempts + 30s Lock ---
+let loginLockTimer = null;
+
+function getLoginGuard(email){
+  try{
+    const g = JSON.parse(localStorage.getItem('alkansync_login_guard') || '{}');
+    if(g.email && g.email.toLowerCase() === email.toLowerCase()) return g;
+  }catch(e){}
+  return { email: email, attempts: 0, lockedUntil: 0 };
+}
+function saveLoginGuard(g){
+  localStorage.setItem('alkansync_login_guard', JSON.stringify(g));
+}
+function showLockCountdown(email){
+  const btn = document.querySelector('#view-login .primary');
+  clearInterval(loginLockTimer);
+
+  function tick(){
+    const g = getLoginGuard(email);
+    const seconds = Math.ceil((g.lockedUntil - Date.now()) / 1000);
+
+    if(seconds <= 0){
+      clearInterval(loginLockTimer);
+      saveLoginGuard({ email: email, attempts: 0, lockedUntil: 0 });
+      hideErr('loginErr');
+      if(btn){ btn.disabled = false; btn.textContent = 'Login →'; }
+      return;
+    }
+
+    showErr('loginErr', 'Account locked. Try again in ' + seconds + ' seconds.');
+    if(btn){ btn.disabled = true; btn.textContent = 'Locked (' + seconds + 's)'; }
+  }
+
+  tick();
+  loginLockTimer = setInterval(tick, 1000);
+}
+function failedLogin(email){
+  const g = getLoginGuard(email);
+  g.attempts = (g.attempts || 0) + 1;
+
+  if(g.attempts >= 3){
+    g.lockedUntil = Date.now() + 30000; // 30 seconds
+    saveLoginGuard(g);
+    showLockCountdown(email);
+  } else {
+    saveLoginGuard(g);
+    showErr('loginErr', 'Incorrect name or password. Attempt ' + g.attempts + ' of 3.');
+  }
+}
+
 function login(){
   hideErr('loginErr');
   const email = document.getElementById('loginEmail').value.trim();
   const pass = document.getElementById('loginPass').value;
-  if(!email || !pass){ showErr('loginErr', 'Please enter email and password.'); return; }
+
+  if(!email || !pass){
+    showErr('loginErr', 'Please enter email and password.');
+    return;
+  }
+
+  // Check muna kung naka-lock
+  const guard = getLoginGuard(email);
+  if(guard.lockedUntil && Date.now() < guard.lockedUntil){
+    showLockCountdown(email);
+    return;
+  }
 
   const users = getUsers();
-  const found = users.find(function(u){ return u.email.toLowerCase() === email.toLowerCase(); });
+  const found = users.find(function(u){
+    return u.email.toLowerCase() === email.toLowerCase();
+  });
 
-  // FIX #2 - Pag may dating account - i-restore yung BUONG state!
   if(found){
     if(found.password !== hashPass(pass) && found.password !== pass){
-      showErr('loginErr', 'Wrong password.');
+      failedLogin(email);
       return;
     }
-    // I-restore yung buong state - hindi lang user!
+
     state.user = found;
     if(found.savedState){
       if(found.savedState.balance !== undefined) state.balance = Number(found.savedState.balance);
@@ -39,17 +101,20 @@ function login(){
       if(found.savedState.dailyDate) state.dailyDate = found.savedState.dailyDate;
     }
   } else {
-    // Pag walang account - check kung same sa current state.user!
     if(state.user.email && state.user.email.toLowerCase() === email.toLowerCase()){
       if(state.user.password && state.user.password !== hashPass(pass) && state.user.password !== pass){
-        showErr('loginErr', 'Wrong password.'); return;
+        failedLogin(email);
+        return;
       }
     } else {
-      // Walang account talaga!
-      showErr('loginErr', 'No account found. Please Create Account first.');
+      failedLogin(email);
       return;
     }
   }
+
+  // Tama login, reset attempts
+  localStorage.removeItem('alkansync_login_guard');
+  clearInterval(loginLockTimer);
 
   if(typeof saveSession === 'function') saveSession();
   if(typeof save === 'function') save();
