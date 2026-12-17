@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AlkanSync - Save Smart. Sync Fast.</title>
+<link rel="icon" type="image/png" href="logo.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="top">
+<section id="view-login">
+<div class="center logo-wrap"><img src="total.png" class="total-img" alt="AlkanSync"></div>
+<div class="card"><h2>Welcome Back!</h2><p class="sub">Login to your AlkanSync wallet</p>
+<label>Email / Username</label><input id="loginEmail" placeholder="juan@email.com">
+<label>Password</label><div class="pass-wrap"><input id="loginPass" type="password" placeholder="••••••••"><button type="button" class="eye-btn" onclick="toggleEye('loginPass', this)">👁️</button></div>
+<p class="error" id="loginErr"></p><button class="primary mt" onclick="login()">Login →</button>
+<p class="switch">Don't have an account yet? <a href="#" onclick="showRegister();return false;">Create Account</a></p></div>
+</section>
+
+<section id="view-register" class="hidden">
+<div class="center logo-wrap"><img src="total.png" class="total-img" alt="AlkanSync"></div>
+<div class="card"><h2>Create Account</h2><p class="sub">Join AlkanSync — Save Smart. Sync Fast.</p>
+<label>Full Name</label><input id="regName" placeholder="Juan Dela Cruz">
+<label>Email / Username</label><input id="regEmail" placeholder="juan@email.com">
+<label>Mobile / Handle</label><input id="regMobile" placeholder="@juan • 0917...">
+<label>Password</label><div class="pass-wrap"><input id="regPass" type="password" placeholder="Create password"><button type="button" class="eye-btn" onclick="toggleEye('regPass', this)">👁️</button></div>
+<label>Confirm Password</label><div class="pass-wrap"><input id="regConfirmPass" type="password" placeholder="Repeat password"><button type="button" class="eye-btn" onclick="toggleEye('regConfirmPass', this)">👁️</button></div>
+<label>Transaction PIN (4-6 digits)</label><div class="pass-wrap"><input id="regPin" inputmode="numeric" maxlength="6" type="password" placeholder="123456"><button type="button" class="eye-btn" onclick="toggleEye('regPin', this)">👁️</button></div>
+<label>Confirm PIN</label><div class="pass-wrap"><input id="regConfirmPin" inputmode="numeric" maxlength="6" type="password" placeholder="Repeat PIN"><button type="button" class="eye-btn" onclick="toggleEye('regConfirmPin', this)">👁️</button></div>
+<p class="error" id="regErr"></p><button class="primary mt" onclick="register()">Create Account →</button>
+<p class="switch">May account ka na? <a href="#" onclick="showLogin();return false;">Login</a></p></div>
+</section>
+
+<section id="view-home" class="hidden">
+<div class="header-row"><div class="header-user"><img src="logo.png" class="mini-logo" alt="logo"><div><b id="userName">Hi, Juan</b><br><small id="walletId">Wallet ID: ALK-1001 • Unverified</small></div></div></div>
+<div class="balance"><small>Available Balance • PHP</small><h1 id="balText">₱0.00</h1><small>Wallet ID: ALK-1001 • Sync Fast • Secured</small></div>
+<div class="grid4"><button onclick="openSheet('send')"><span>↗️</span>Send</button><button onclick="openSheet('cashin')"><span>⬇️</span>Cash In</button><button onclick="openSheet('cashout')"><span>⬆️</span>Cash Out</button><button onclick="openSheet('receive')"><span>⬇️↗️</span>Receive</button></div>
+<div class="card"><div class="row-between"><h3>Recent Activity</h3><button class="link-btn" onclick="showView('history')">View All →</button></div><div id="recentList"></div><p id="emptyRecent" class="hidden">No transactions yet.</p></div>
+</section>
+
+<section id="view-history" class="hidden"><h2>Transaction History</h2>
+<label>Search</label><input id="searchTx" placeholder="Search name, ref, type..." oninput="renderHistory()">
+<div class="filter-row"><select id="filterType" onchange="renderHistory()"><option value="">All Types</option><option>Cash In</option><option>Send</option><option>Receive</option><option>Cash Out</option></select><select id="filterStatus" onchange="renderHistory()"><option value="">All Status</option><option>Completed</option><option>Pending</option><option>Failed</option></select></div>
+<div class="card"><div id="historyList"></div><p id="emptyHist" class="hidden">No transactions found.</p></div></section>
+
+<section id="view-profile" class="hidden">
+<div style="text-align:center;margin-top:10px"><div id="profileAvatar" onclick="changeAvatar()" style="width:80px;height:80px;border-radius:50%;background:linear-gradient(135deg,#0A2540,#00B7E6);color:#fff;display:grid;place-items:center;font-size:32px;font-weight:800;margin:0 auto;cursor:pointer;border:3px solid #00B7E6">JD</div><p style="font-size:12px;color:#7A8CA0;margin-top:6px">Tap avatar to change</p><h2 id="profileNameTitle" style="margin-top:8px">Juan Dela Cruz</h2><p class="sub" id="profileWalletText">Wallet ID: ALK-1001 • Unverified</p></div>
+<div class="card"><h3>Profile Details</h3><label>Display Name</label><input id="profileName" onchange="saveProfile()"><label>Mobile / Handle</label><input id="profileMobile" onchange="saveProfile()"><label>Email</label><input id="profileEmail" disabled style="background:#F2F6FA"></div>
+<div class="card"><h3>Verification</h3><p class="sub" id="profileVerifyText">Verify your account to unlock Send, Cash In, and Cash Out.</p><button class="secondary mt" id="verifyBtn" onclick="verify()">Verify Account → Become Verified</button></div>
+<div class="card"><h3>Settings</h3><button class="secondary mt" onclick="changePin()">Change Transaction PIN</button><button class="secondary mt" onclick="alert('Help Center - Coming Soon!')">Help Center</button><button class="primary mt" style="background:#E53935" onclick="logout()">Logout</button></div>
+</section>
+
+<nav class="nav" id="bottomNav" style="display:none"><button id="navHome" class="active" onclick="showView('home')">🏠<br>Home</button><button onclick="openSheet('send')">↗️<br>Send</button><button onclick="openSheet('receive')">📥<br>Receive</button><button id="navHist" onclick="showView('history')">🧾<br>History</button><button id="navProfile" onclick="showView('profile')">👤<br>Profile</button></nav>
+</div>
+
+<div class="modal" id="modal"><div class="sheet"><div class="row-between"><h2 id="sheetTitle">Send Money</h2><button onclick="closeSheet()">✕</button></div><div id="sheetBody"></div></div></div>
+<div class="modal" id="receiptModal"><div class="sheet"><div class="row-between"><h2>🧾 Digital Receipt</h2><button onclick="closeSheet()">✕</button></div><div id="receiptBody"></div></div></div>
+
+<!-- PIN MODAL - ISA LANG! -->
+<div class="modal" id="pinModal"><div class="sheet" style="text-align:center"><h2>🔐 Enter Transaction PIN</h2><p class="sub" id="pinModalMsg">Confirm your 4-6 digit PIN to continue.</p><div class="pass-wrap" style="margin-top:16px"><input id="pinInput" type="password" inputmode="numeric" maxlength="6" placeholder="••••••" style="text-align:center;font-size:22px;letter-spacing:8px"><button type="button" class="eye-btn" onclick="toggleEye('pinInput', this)">👁️</button></div><p class="error" id="pinModalErr"></p><button class="primary mt" onclick="confirmPin()">Confirm & Proceed →</button><button class="secondary mt" onclick="closePinModal()">Cancel</button></div></div>
+
+<script src="store.js"></script>
+<script src="validation.js"></script>
+<script src="auth.js"></script>
+<script src="profile.js"></script>
+<script src="wallet.js"></script>
+<script src="send.js"></script>
+<script src="cash.js"></script>
+<script src="history.js"></script>
+<script src="receipt.js"></script>
+<script src="main.js"></script>
+</body>
+</html>
