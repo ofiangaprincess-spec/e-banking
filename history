@@ -1,0 +1,76 @@
+// history.js - Ledger + Filter + Search + Receipt - CORRECT NA!
+function escHist(s){
+  return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+
+function renderHistory(){
+  const list = document.getElementById('historyList');
+  const empty = document.getElementById('emptyHist');
+  if(!list) return;
+  if(!state.tx) state.tx = [];
+  let txs = Array.isArray(state.tx) ? state.tx : [];
+  const filterType = document.getElementById('filterType') ? document.getElementById('filterType').value : '';
+  const filterStatus = document.getElementById('filterStatus') ? document.getElementById('filterStatus').value : '';
+  const search = document.getElementById('searchTx') ? document.getElementById('searchTx').value.toLowerCase() : '';
+  let filtered = txs.filter(function(t){
+    if(filterType && t.type !== filterType) return false;
+    if(filterStatus && (t.status || 'Completed') !== filterStatus) return false;
+    if(search){
+      const hay = ((t.type||'') + ' ' + (t.to||'') + ' ' + (t.from||'') + ' ' + (t.ref||'') + ' ' + (t.note||'')).toLowerCase();
+      if(!hay.includes(search)) return false;
+    }
+    return true;
+  });
+  if(filtered.length === 0){
+    list.innerHTML = '';
+    if(empty) empty.classList.remove('hidden');
+    return;
+  }
+  if(empty) empty.classList.add('hidden');
+  list.innerHTML = filtered.map(function(t){
+    const isPlus = (t.type === 'Cash In' || t.type === 'Receive');
+    const sign = isPlus ? '+' : '-';
+    const cls = isPlus ? 'plus' : 'minus';
+    const amt = t.amt !== undefined ? t.amt : (t.amount || 0);
+    const name = escHist(t.to || t.from || t.name || t.type);
+    const status = t.status || 'Completed';
+    const feeStr = (t.fee && Number(t.fee) > 0) ? ' • Fee ' + fmt(t.fee) : '';
+    const noteStr = t.note ? ' • Note: ' + escHist(t.note) : '';
+    return `<div class="tx" role="button" tabindex="0" aria-label="${escHist(t.type)} ${fmt(amt)} to ${name}, status ${status}" onclick="showReceiptByRef('${t.ref || ''}')" onkeydown="if(event.key==='Enter') showReceiptByRef('${t.ref || ''}')"><div><b>${escHist(t.type)} • ${name}</b><br><small>${t.ref || ''} • ${t.date || ''}${feeStr}${noteStr}</small></div><div style="text-align:right"><div class="amt ${cls}" style="font-variant-numeric:tabular-nums">${sign} ${fmt(amt)}</div><span class="status ${status}">${status}</span></div></div>`;
+  }).join('');
+}
+
+function showReceiptByRef(ref){
+  const tx = (state.tx || []).find(function(t){ return t.ref === ref; });
+  if(tx){
+    try{ Object.freeze(tx); }catch(e){}
+    showReceipt(tx);
+  }
+}
+
+// Reversal - hindi binubura yung luma - gumagawa ng bagong entry!
+function reverseTransaction(ref){
+  const orig = (state.tx || []).find(function(t){ return t.ref === ref; });
+  if(!orig){ alert('Transaction not found.'); return; }
+  // Check kung may reversal na!
+  const already = (state.tx || []).some(function(t){ return t.note === 'Reversal of ' + (orig.ref || ''); });
+  if(already){ alert('Already reversed.'); return; }
+  if(!confirm('Reverse this transaction? This will create a reversal entry. Original will NOT be deleted.')){ return; }
+  const isPlus = (orig.type === 'Cash In' || orig.type === 'Receive');
+  const amt = orig.amt !== undefined ? orig.amt : (orig.amount || 0);
+  // I-reverse yung balance - cents kung meron!
+  if(typeof state !== 'undefined' && state.balanceCents !== undefined && typeof toCents === 'function'){
+    state.balanceCents = state.balanceCents + (isPlus ? -toCents(amt) : toCents(amt));
+    state.balance = state.balanceCents / 100;
+  } else {
+    state.balance = Number(state.balance || 0) + (isPlus ? -amt : amt);
+  }
+  // HINDI natin binabago yung orig.status — immutable pa rin!
+  // Yung reversal na lang yung bagong entry — para audit trail!
+  const rev = { type: orig.type + ' Reversal', to: orig.to || orig.from || '', amt: amt, fee: 0, net: amt, status: 'Completed', ref: 'ALK-REV-' + Date.now(), date: new Date().toLocaleString(), note: 'Reversal of ' + (orig.ref || '') };
+  state.tx.unshift(rev);
+  save();
+  try{ renderWallet(); }catch(e){}
+  try{ renderHistory(); }catch(e){}
+  alert('Reversal created! Original kept for audit.');
+}
